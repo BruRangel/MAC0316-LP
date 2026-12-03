@@ -1,0 +1,212 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{
+    language=Prolog,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\bfseries,
+    commentstyle=\color{gray},
+    frame=single,
+    breaklines=true,
+    showstringspaces=false,
+    inputencoding=utf8,
+    extendedchars=true,
+    literate=
+      {á}{{\'a}}1 {à}{{\`a}}1 {ã}{{\~a}}1 {â}{{\^a}}1
+      {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1
+      {ó}{{\'o}}1 {õ}{{\~o}}1 {ô}{{\^o}}1 {ú}{{\'u}}1
+      {ç}{{\c{c}}}1 {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1
+      {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ç}{{\c{C}}}1
+}
+
+\title{MAC0316 -- Linguagens de Programação\\
+\large Trabalho -- Parte 2a (Programação Lógica)}
+\author{Lucas Vinicius Melo de Azevedo -- 16885272 \\
+Bruno Rangel Pereira Tadim -- 15444132}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\section{Implementação em Prolog}
+
+Seja $T$ o tempo em segundos após as 12h. Como o ponteiro das horas percorre $360^\circ$ em $43200$ segundos ($T/120$ graus) e o ponteiro dos minutos percorre $360^\circ$ em $3600$ segundos ($T/10$ graus), os ponteiros estão em posições antiparalelas quando:
+\[
+\frac{T}{10} - \frac{T}{120} = 180 + 360K
+\implies \frac{11T}{120} = 180 + 360K
+\implies T = \frac{21600 + 43200K}{11}, \quad K = 0, 1, \dots, 10.
+\]
+Como as frações de segundo devem ser descartadas sem arredondamento, utilizamos a divisão inteira (\texttt{//}) e o resto (\texttt{mod}) em Prolog.
+
+O programa desenvolvido no arquivo \texttt{ep2.pl} é apresentado abaixo:
+
+\begin{lstlisting}
+intervalo(Inicio, Fim, Inicio) :-
+    Inicio =< Fim.
+intervalo(Inicio, Fim, X) :-
+    Inicio < Fim,
+    Prox is Inicio + 1,
+    intervalo(Prox, Fim, X).
+
+ajustar_hora(0, 12).
+ajustar_hora(Hora, Hora) :-
+    Hora > 0.
+
+converter_segundos(T, H, M, S) :-
+    H0 is (T // 3600) mod 12,
+    ajustar_hora(H0, H),
+    M is (T mod 3600) // 60,
+    S is T mod 60.
+
+antiparalelos(H, M, S) :-
+    intervalo(0, 10, K),
+    T is (21600 + 43200 * K) // 11,
+    converter_segundos(T, H, M, S).
+\end{lstlisting}
+
+\section{Demonstração do processo de execução}
+
+A seguir, descrevemos passo a passo a execução da consulta:
+\begin{verbatim}
+?- antiparalelos(H, M, S).
+\end{verbatim}
+até a obtenção das duas primeiras soluções: \texttt{H = 12, M = 32, S = 43} (12:32:43) e \texttt{H = 1, M = 38, S = 10} (01:38:10).
+
+\subsection{Primeira solução (12:32:43)}
+
+\begin{enumerate}[leftmargin=*]
+    \item \textbf{Consulta inicial \texttt{antiparalelos(H, M, S)}:}
+    \begin{itemize}
+        \item O Prolog seleciona a única cláusula de \texttt{antiparalelos/3}.
+        \item As variáveis \texttt{H}, \texttt{M} e \texttt{S} da consulta são unificadas com \texttt{H}, \texttt{M} e \texttt{S} da cabeça da regra.
+        \item Os subobjetivos do corpo são avaliados da esquerda para a direita:
+        \begin{enumerate}[label=(\alph*)]
+            \item \texttt{intervalo(0, 10, K)}
+            \item \texttt{T is (21600 + 43200 * K) // 11}
+            \item \texttt{converter\_segundos(T, H, M, S)}
+        \end{enumerate}
+    \end{itemize}
+
+    \item \textbf{Subobjetivo \texttt{intervalo(0, 10, K)}:}
+    \begin{itemize}
+        \item Como \texttt{intervalo/3} possui duas cláusulas, o Prolog registra um \textbf{ponto de escolha} (guardando a 2ª cláusula de \texttt{intervalo/3} como alternativa).
+        \item Seleciona a 1ª cláusula: \texttt{intervalo(Inicio, Fim, Inicio) :- Inicio =< Fim.}
+        \item Unificação e instanciações: \texttt{\{Inicio = 0, Fim = 10, K = 0\}}.
+        \item Avalia o subobjetivo \texttt{0 =< 10} $\rightarrow$ \textbf{sucesso}.
+        \item Logo, \texttt{intervalo(0, 10, K)} tem sucesso com \texttt{K = 0}.
+    \end{itemize}
+
+    \item \textbf{Subobjetivo \texttt{T is (21600 + 43200 * K) // 11}:}
+    \begin{itemize}
+        \item Com \texttt{K = 0}, a expressão aritmética resulta em $(21600 + 0) \mathbin{\texttt{//}} 11 = 1963$.
+        \item Instanciação: \texttt{\{T = 1963\}} $\rightarrow$ \textbf{sucesso}.
+    \end{itemize}
+
+    \item \textbf{Subobjetivo \texttt{converter\_segundos(1963, H, M, S)}:}
+    \begin{itemize}
+        \item Seleciona a única cláusula de \texttt{converter\_segundos/4}.
+        \item Unificação: o parâmetro \texttt{T} da regra recebe \texttt{1963}, enquanto \texttt{H}, \texttt{M} e \texttt{S} permanecem ligados às variáveis da consulta.
+        \item Avalia os subobjetivos do corpo da esquerda para a direita:
+        \begin{enumerate}[label=(\alph*)]
+            \item \texttt{H0 is (1963 // 3600) mod 12}: como \texttt{1963 // 3600 = 0} e \texttt{0 mod 12 = 0}, instancia \texttt{\{H0 = 0\}} $\rightarrow$ \textbf{sucesso}.
+            \item \texttt{ajustar\_hora(0, H)}: como \texttt{ajustar\_hora/2} tem duas cláusulas, o Prolog cria um novo \textbf{ponto de escolha} (guardando a 2ª cláusula). Seleciona a 1ª cláusula (fato): \texttt{ajustar\_hora(0, 12).} Unifica \texttt{0} com \texttt{0} e instancia \texttt{\{H = 12\}} $\rightarrow$ \textbf{sucesso}.
+            \item \texttt{M is (1963 mod 3600) // 60}: como \texttt{1963 mod 3600 = 1963} e \texttt{1963 // 60 = 32}, instancia \texttt{\{M = 32\}} $\rightarrow$ \textbf{sucesso}.
+            \item \texttt{S is 1963 mod 60}: como \texttt{1963 mod 60 = 43}, instancia \texttt{\{S = 43\}} $\rightarrow$ \textbf{sucesso}.
+        \end{enumerate}
+    \end{itemize}
+
+    \item \textbf{1ª solução encontrada:}
+    \begin{itemize}
+        \item Todos os subobjetivos foram satisfeitos, resultando em:
+        \[
+        \texttt{H = 12, M = 32, S = 43} \quad (\text{12:32:43}).
+        \]
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Backtracking e segunda solução (01:38:10)}
+
+Ao solicitar a próxima solução (digitando \texttt{;}), o Prolog inicia o mecanismo de \textbf{backtracking}:
+
+\begin{enumerate}[leftmargin=*, resume]
+    \item \textbf{Retorno ao ponto de escolha mais recente em \texttt{ajustar\_hora(0, H)}:}
+    \begin{itemize}
+        \item Os subobjetivos de cálculo de \texttt{S} e \texttt{M} (operador \texttt{is}) não possuem alternativas.
+        \item O Prolog retorna ao ponto de escolha em \texttt{ajustar\_hora(0, H)}.
+        \item \textbf{Instanciações desfeitas:} \texttt{S = 43}, \texttt{M = 32} e \texttt{H = 12}.
+        \item Explora a 2ª cláusula de \texttt{ajustar\_hora/2}: \texttt{ajustar\_hora(Hora, Hora) :- Hora > 0.}
+        \item Unificação e instanciações: \texttt{\{Hora = 0, H = 0\}}.
+        \item Avalia o subobjetivo \texttt{0 > 0} $\rightarrow$ \textbf{falha} (desfaz \texttt{Hora = 0} e \texttt{H = 0}).
+        \item Como não existem mais cláusulas em \texttt{ajustar\_hora/2}, o subobjetivo \texttt{ajustar\_hora(0, H)} falha.
+    \end{itemize}
+
+    \item \textbf{Retorno ao ponto de escolha anterior em \texttt{intervalo(0, 10, K)}:}
+    \begin{itemize}
+        \item Os subobjetivos \texttt{H0 is (1963 // 3600) mod 12} e \texttt{T is (21600 + 43200 * 0) // 11} não oferecem alternativas.
+        \item \textbf{Instanciações desfeitas:} \texttt{H0 = 0}, \texttt{T = 1963} e \texttt{K = 0} (além de \texttt{Inicio = 0} e \texttt{Fim = 10} da 1ª cláusula de \texttt{intervalo/3}).
+        \item O Prolog volta ao ponto de escolha em \texttt{intervalo(0, 10, K)} e seleciona a 2ª cláusula:
+        \begin{quote}
+            \texttt{intervalo(Inicio, Fim, X) :-}\\
+            \hspace*{1.5em}\texttt{Inicio < Fim, Prox is Inicio + 1, intervalo(Prox, Fim, X).}
+        \end{quote}
+        \item Unificação: \texttt{\{Inicio = 0, Fim = 10\}}, com \texttt{X} ligado à variável \texttt{K} de \texttt{antiparalelos}.
+        \item Avalia os subobjetivos da esquerda para a direita:
+        \begin{enumerate}[label=(\alph*)]
+            \item \texttt{0 < 10} $\rightarrow$ \textbf{sucesso}.
+            \item \texttt{Prox is 0 + 1} $\rightarrow$ instancia \texttt{\{Prox = 1\}} $\rightarrow$ \textbf{sucesso}.
+            \item \textbf{Chamada recursiva:} \texttt{intervalo(1, 10, K)}.
+        \end{enumerate}
+    \end{itemize}
+
+    \item \textbf{Resolução da chamada recursiva \texttt{intervalo(1, 10, K)}:}
+    \begin{itemize}
+        \item Novo \textbf{ponto de escolha} registrado em \texttt{intervalo(1, 10, K)} (guardando a 2ª cláusula para as próximas soluções).
+        \item Seleciona a 1ª cláusula: \texttt{intervalo(Inicio', Fim', Inicio') :- Inicio' =< Fim'.}
+        \item Unificação e instanciações: \texttt{\{Inicio' = 1, Fim' = 10, K = 1\}}.
+        \item Avalia \texttt{1 =< 10} $\rightarrow$ \textbf{sucesso}.
+        \item A chamada recursiva retorna com sucesso, com \texttt{K = 1}.
+    \end{itemize}
+
+    \item \textbf{Subobjetivo \texttt{T is (21600 + 43200 * K) // 11}:}
+    \begin{itemize}
+        \item Com \texttt{K = 1}, calcula $(21600 + 43200) \mathbin{\texttt{//}} 11 = 64800 \mathbin{\texttt{//}} 11 = 5890$.
+        \item Instanciação: \texttt{\{T = 5890\}} $\rightarrow$ \textbf{sucesso}.
+    \end{itemize}
+
+    \item \textbf{Subobjetivo \texttt{converter\_segundos(5890, H, M, S)}:}
+    \begin{itemize}
+        \item Seleciona a cláusula de \texttt{converter\_segundos/4} com \texttt{T = 5890}.
+        \item Avalia os subobjetivos:
+        \begin{enumerate}[label=(\alph*)]
+            \item \texttt{H0 is (5890 // 3600) mod 12}: como \texttt{5890 // 3600 = 1} e \texttt{1 mod 12 = 1}, instancia \texttt{\{H0 = 1\}} $\rightarrow$ \textbf{sucesso}.
+            \item \texttt{ajustar\_hora(1, H)}:
+            \begin{itemize}
+                \item Tenta a 1ª cláusula \texttt{ajustar\_hora(0, 12).} $\rightarrow$ \textbf{falha} na unificação, pois \texttt{1} não unifica com \texttt{0}.
+                \item Seleciona a 2ª cláusula \texttt{ajustar\_hora(Hora, Hora) :- Hora > 0.} Unificação e instanciações: \texttt{\{Hora = 1, H = 1\}}. Avalia \texttt{1 > 0} $\rightarrow$ \textbf{sucesso}. (Como era a última cláusula, não resta ponto de escolha em \texttt{ajustar\_hora/2}.)
+            \end{itemize}
+            \item \texttt{M is (5890 mod 3600) // 60}: como \texttt{5890 mod 3600 = 2290} e \texttt{2290 // 60 = 38}, instancia \texttt{\{M = 38\}} $\rightarrow$ \textbf{sucesso}.
+            \item \texttt{S is 5890 mod 60}: como \texttt{5890 mod 60 = 10}, instancia \texttt{\{S = 10\}} $\rightarrow$ \textbf{sucesso}.
+        \end{enumerate}
+    \end{itemize}
+
+    \item \textbf{2ª solução encontrada:}
+    \begin{itemize}
+        \item Todos os subobjetivos foram satisfeitos, resultando em:
+        \[
+        \texttt{H = 1, M = 38, S = 10} \quad (\text{01:38:10}).
+        \]
+    \end{itemize}
+\end{enumerate}
+
+Nas solicitações seguintes (\texttt{;}), o Prolog faz backtracking diretamente para o ponto de escolha em \texttt{intervalo(1, 10, K)}, avançando recursivamente até \texttt{K = 10} (\texttt{H = 11, M = 27, S = 16}). Ao tentar buscar outra solução após \texttt{K = 10}, o subobjetivo \texttt{10 < 10} falha, esgotando todas as alternativas e encerrando a consulta com \texttt{false}.
+
+\end{document}
